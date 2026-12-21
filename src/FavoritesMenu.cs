@@ -16,7 +16,7 @@ public static class FavoritesMenu
     // Maße wie im Edge-Favoritenmenü (bei 96 dpi)
     const int RowPx = 32, FontPx = 14, IconPx = 16, PadPx = 12, ArrowPx = 36, MaxTextPx = 330;
 
-    sealed record Item(string Text, IntPtr Bitmap, bool Enabled);
+    sealed record Item(string Text, IntPtr Bitmap, bool Enabled, bool Folder = false);
     static readonly List<Item> Items = [];
     static IntPtr _font;
     static int _dpi = 96;
@@ -84,8 +84,38 @@ public static class FavoritesMenu
 
     // ------------------------------------------------------------------ Selbst gezeichnete Einträge
 
+    static readonly HashSet<IntPtr> Styled = [];
+
+    static bool IsMenuWindow(IntPtr wnd)
+    {
+        var sb = new System.Text.StringBuilder(16);
+        GetClassNameW(wnd, sb, sb.Capacity);
+        return sb.ToString() == "#32768";
+    }
+
+    /// <summary>
+    /// Menüfenster (auch jedes Untermenü) ohne hellen Rahmen und mit runden Ecken: Rahmen-Stile entfernen,
+    /// unter Windows 11 runde Ecken und Rahmenfarbe = Hintergrund per DWM.
+    /// </summary>
+    static void StyleMenuWindow(IntPtr menuWnd)
+    {
+        if (menuWnd == IntPtr.Zero || !Styled.Add(menuWnd)) return;
+        long style = GetWindowLongPtrW(menuWnd, -16).ToInt64(), ex = GetWindowLongPtrW(menuWnd, -20).ToInt64();
+        SetWindowLongPtrW(menuWnd, -16, (IntPtr)(style & ~0x00800000L /* WS_BORDER */ & ~0x00400000L /* WS_DLGFRAME */));
+        SetWindowLongPtrW(menuWnd, -20, (IntPtr)(ex & ~0x00000001L /* WS_EX_DLGMODALFRAME */ & ~0x00000100L /* WS_EX_WINDOWEDGE */ & ~0x00000200L /* WS_EX_CLIENTEDGE */));
+        SetWindowPos(menuWnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020 /* NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED */);
+        int round = 2 /* DWMWCP_ROUND */;
+        DwmSetWindowAttribute(menuWnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, ref round, 4);
+        int border = (int)(_bgSet ?? (_dark ? 0x2C2C2Cu : 0xF9F9F9u));
+        DwmSetWindowAttribute(menuWnd, 34 /* DWMWA_BORDER_COLOR */, ref border, 4);
+    }
+
     static IntPtr WindowProc(IntPtr h, uint msg, IntPtr w, IntPtr l)
     {
+        // Jedes neu angezeigte Menüfenster meldet sich mit WM_ENTERIDLE (MSGF_MENU, lParam = Menüfenster)
+        if (msg == 0x0121 /* WM_ENTERIDLE */ && w == (IntPtr)2 /* MSGF_MENU */) StyleMenuWindow(l);
+        // Sicherheitshalber auch beim Aufklappen: alle sichtbaren Menüfenster dieses Threads
+        if (msg == 0x0117 /* WM_INITMENUPOPUP */) EnumThreadWindows(GetCurrentThreadId(), (wnd, _) => { if (IsMenuWindow(wnd)) StyleMenuWindow(wnd); return true; }, IntPtr.Zero);
         if (msg == 0x002C /* WM_MEASUREITEM */)
         {
             var mi = Marshal.PtrToStructure<MEASUREITEMSTRUCT>(l);
@@ -152,6 +182,24 @@ public static class FavoritesMenu
         SetTextColor(di.hDC, fg);
         DrawTextW(di.hDC, it.Text, it.Text.Length, ref tr, 0x20 /* SINGLELINE */ | 0x4 /* VCENTER */ | 0x8000 /* END_ELLIPSIS */ | 0x800 /* NOPREFIX */);
         SelectObject(di.hDC, oldF);
+
+        if (it.Folder)
+        {
+            // Eigener Pfeil „›“ in Schriftfarbe und passender Größe (statt des kleinen System-Pfeils)
+            GdipCreateFromHDC(di.hDC, out var g);
+            GdipSetSmoothingMode(g, 4);
+            uint argb = 0xFF000000 | ((fg & 0xFF) << 16) | (fg & 0xFF00) | ((fg >> 16) & 0xFF);
+            GdipCreatePen1(argb, Math.Max(1.5f, Px(15) / 10f), 2, out var pen);
+            GdipSetPenLineJoin(pen, 2 /* Round */);
+            GdipSetPenStartCap(pen, 2); GdipSetPenEndCap(pen, 2);
+            float cx = r.right - Px(18), cy = (r.top + r.bottom) / 2f, h = Px(5);
+            GdipDrawLine(g, pen, cx - h / 2, cy - h, cx + h / 2, cy);
+            GdipDrawLine(g, pen, cx + h / 2, cy, cx - h / 2, cy + h);
+            GdipDeletePen(pen);
+            GdipDeleteGraphics(g);
+        }
+        // Windows zeichnet den Untermenü-Pfeil nach uns – ausschließen, damit nur unser Pfeil sichtbar ist
+        ExcludeClipRect(di.hDC, r.left, r.top, r.right, r.bottom);
     }
 
     static string? ShowOnThisThread(Node root, Func<string, byte[]?> favicon)
@@ -192,7 +240,7 @@ public static class FavoritesMenu
                     if (c.IsFolder)
                     {
                         // Index merken, bevor Build() die Einträge des Unterordners anhängt
-                        Items.Add(new Item(Title(c.Title), folderBmp, true));
+                        Items.Add(new Item(Title(c.Title), folderBmp, true, true));
                         var idx = Items.Count - 1;
                         var sub = Build(c);
                         AppendMenuW(m, 0x100 /* MF_OWNERDRAW */ | 0x10 /* MF_POPUP */, sub, (IntPtr)idx);
@@ -246,6 +294,7 @@ public static class FavoritesMenu
             if (_font != IntPtr.Zero) { DeleteObject(_font); _font = IntPtr.Zero; }
             if (menuBrush != IntPtr.Zero) DeleteObject(menuBrush);
             Items.Clear();
+            Styled.Clear();
             DestroyWindow(hwnd);
             GdiplusShutdown(token);
         }
@@ -343,6 +392,18 @@ public static class FavoritesMenu
     [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFontW(int h, int w, int esc, int orient, int weight, uint italic, uint underline, uint strike, uint charset, uint outPrec, uint clipPrec, uint quality, uint pitch, string face);
     [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
     [DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int i);
+    delegate bool EnumThreadWndProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, EnumThreadWndProc cb, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern IntPtr GetWindowLongPtrW(IntPtr h, int index);
+    [DllImport("user32.dll")] static extern IntPtr SetWindowLongPtrW(IntPtr h, int index, IntPtr value);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
+    [DllImport("gdi32.dll")] static extern int ExcludeClipRect(IntPtr dc, int l, int t, int r, int b);
+    [DllImport("gdiplus.dll")] static extern int GdipCreateFromHDC(IntPtr dc, out IntPtr g);
+    [DllImport("gdiplus.dll")] static extern int GdipSetPenLineJoin(IntPtr pen, int join);
+    [DllImport("gdiplus.dll")] static extern int GdipSetPenStartCap(IntPtr pen, int cap);
+    [DllImport("gdiplus.dll")] static extern int GdipSetPenEndCap(IntPtr pen, int cap);
     [DllImport("gdi32.dll")] static extern IntPtr CreateSolidBrush(uint color);
     [DllImport("gdi32.dll")] static extern bool RoundRect(IntPtr dc, int l, int t, int r, int b, int w, int h);
     [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
