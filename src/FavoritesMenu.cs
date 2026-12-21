@@ -267,10 +267,10 @@ public static class FavoritesMenu
                 return m;
             }
             menu = Build(root);
-            if (_bgSet is { } bgc)
             {
-                // Eigene Hintergrundfarbe auch für die Ränder des Menüs und aller Untermenüs
-                menuBrush = CreateSolidBrush(bgc);
+                // Hintergrundfarbe (eigene oder „wie Windows“) auch für die Ränder des Menüs und aller Untermenüs –
+                // sonst zeichnet Windows dort seinen eigenen, helleren Rand
+                menuBrush = CreateSolidBrush(_bgSet ?? (_dark ? 0x2C2C2Cu : 0xF9F9F9u));
                 var mi = new MENUINFO { cbSize = Marshal.SizeOf<MENUINFO>(), fMask = 0x2 /* MIM_BACKGROUND */ | 0x80000000 /* MIM_APPLYTOSUBMENUS */, hbrBack = menuBrush };
                 SetMenuInfo(menu, ref mi);
             }
