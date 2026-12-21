@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Tests
+        run: dotnet test tests/BrowserFavoriten.Tests/BrowserFavoriten.Tests.csproj
+
+      - name: Build and pack
+        shell: pwsh
+        run: ./pack.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BrowserFavoriten
+          path: out/*.streamDeckPlugin
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" (Get-ChildItem out/*.streamDeckPlugin).FullName --clobber
