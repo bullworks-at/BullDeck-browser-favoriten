@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 14px 22px; background: transparent; color: #1D2025; font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  .f { margin-bottom: 12px; }
+  label.l { display: block; margin-bottom: 5px; color: #1D2025; font-weight: 600; font-size: 14px; }
+  .colors { display: flex; gap: 8px; align-items: center; }
+  .colors input[type=color] { width: 44px; height: 30px; padding: 0 2px; border: 1px solid #CDD1D7; border-radius: 6px; background: #fff; }
+  button { padding: 5px 12px; border: 1px solid #CDD1D7; border-radius: 6px; background: #fff; color: #1D2025; font: inherit; cursor: pointer; }
+  select { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #CDD1D7; border-radius: 6px; background: #fff; color: #1D2025; font: inherit; }
+  .help { color: #5C6470; font-size: 14px; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="f">
+  <label class="l" for="browser">Browser</label>
+  <select id="browser">
+    <option value="edge">Microsoft Edge</option>
+    <option value="chrome">Google Chrome</option>
+    <option value="firefox">Firefox</option>
+  </select>
+  <div class="help">Aus diesem Browser werden die Favoriten gelesen (nur lesend). Drücken öffnet an der Mausposition ein Favoriten-Menü wie in Edge; ein Favorit öffnet sich immer im Standardbrowser von Windows.</div>
+</div>
+
+<div class="f">
+  <label class="l" for="background">Hintergrundfarbe</label>
+  <div class="colors"><input type="color" id="background"> <button type="button" id="bgReset">Wie Windows</button></div>
+</div>
+
+<div class="f">
+  <label class="l" for="color">Schriftfarbe</label>
+  <div class="colors"><input type="color" id="color"> <button type="button" id="fgReset">Wie Windows</button></div>
+  <div class="help">„Wie Windows“: hell oder dunkel nach der Windows-Einstellung.</div>
+</div>
+
+<script>
+let ws, ctx, settings = {};
+const $ = id => document.getElementById(id);
+const save = () => ws?.readyState === 1 && ws.send(JSON.stringify({ event: "setSettings", context: ctx, payload: settings }));
+
+function fill() {
+  $("browser").value = settings.browser || "edge";
+  $("background").value = settings.background || "#2c2c2c";
+  $("color").value = settings.color || "#ffffff";
+  $("bgReset").disabled = !settings.background;
+  $("fgReset").disabled = !settings.color;
+}
+
+$("browser").onchange = e => { settings.browser = e.target.value; save(); };
+$("background").oninput = e => { settings.background = e.target.value; save(); $("bgReset").disabled = false; };
+$("color").oninput = e => { settings.color = e.target.value; save(); $("fgReset").disabled = false; };
+$("bgReset").onclick = () => { delete settings.background; save(); fill(); };
+$("fgReset").onclick = () => { delete settings.color; save(); fill(); };
+
+// Wird von BullDeck aufgerufen (Stream-Deck-Schnittstelle)
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+  ctx = uuid;
+  settings = JSON.parse(actionInfo).payload.settings || {};
+  fill();
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.event === "didReceiveSettings") { settings = m.payload.settings || {}; fill(); }
+  };
+}
+</script>
+</body>
+</html>

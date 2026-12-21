@@ -1,0 +1,20 @@
+{
+  "Name": "Browser-Favoriten",
+  "Version": "1.0.0.0",
+  "Author": "bullworks-at",
+  "URL": "https://github.com/bullworks-at/BullDeck-browser-favoriten",
+  "Description": "Eine Taste öffnet am Bildschirm ein Favoriten-Menü wie in Edge – mit den Favoriten von Edge, Chrome oder Firefox; ein Favorit öffnet sich im Standardbrowser. Nur für Windows.",
+  "Icon": "imgs/plugin",
+  "Category": "Browser-Favoriten",
+  "CategoryIcon": "imgs/plugin",
+  "CodePath": "BrowserFavoriten.exe",
+  "PropertyInspectorPath": "pi.html",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.4" },
+  "OS": [ { "Platform": "windows", "MinimumVersion": "10" } ],
+  "Actions": [
+    { "UUID": "com.github.bullworks-at.browserfavoriten.favorites", "Name": "Favoriten", "Icon": "imgs/favorites",
+      "Tooltip": "Favoriten-Menü des Browsers am Bildschirm öffnen", "Controllers": [ "Keypad" ],
+      "States": [ { "Image": "imgs/key-favorites", "ShowTitle": false } ] }
+  ]
+}
