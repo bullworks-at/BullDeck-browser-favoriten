@@ -12,6 +12,7 @@ Favoriten von Edge/Chrome/Firefox als aufklappbares Windows-Menü (wie das Favor
 
 - Taste drücken → Favoriten neu einlesen (`Bookmarks.Load`) → `FavoritesMenu.Show`: Popup-Menü (TrackPopupMenuEx) an der Mausposition auf eigenem STA-Thread, Untermenüs für Ordner, Einträge selbst gezeichnet (Owner-Draw) mit den Maßen des Edge-Menüs: Zeile 32 px, Segoe UI 14 px, Icon 16 px, 12 px Abstand, runde Markierung (skaliert mit der DPI des Bildschirms); Icons als 32-Bit-PARGB-DIB (GDI+), dunkel über uxtheme #135/#136 und die Windows-Einstellung „AppsUseLightTheme“. Oben der Inhalt der Favoritenleiste, danach die übrigen Wurzelordner.
 - Funktioniert auf allen Deck-Arten; das Menü erscheint immer am PC-Bildschirm. Nur ein Menü gleichzeitig.
+- Tastenbild (`KeyImages.Svg`): ohne Anzeigetext Stern 98 px, mit Anzeigetext (titleParametersDidChange) Stern klein + Text in `titleColor` darunter.
 - Einstellungen: `browser` (edge|chrome|firefox), `background` und `color` (#RRGGBB, fehlt = wie Windows hell/dunkel); Markierung = Hintergrund 12 % Richtung Schriftfarbe.
 
 ## Aufbau

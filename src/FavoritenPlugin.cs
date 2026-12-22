@@ -80,6 +80,13 @@ public static class FavoritenPlugin
                 lock (Lock) Settings[ctx!] = (JsonObject?)settings?.DeepClone() ?? new JsonObject();
                 Send(new JsonObject { ["event"] = "setImage", ["context"] = ctx, ["payload"] = new JsonObject { ["image"] = KeyImages.FavoritesKey(), ["target"] = 0 } });
                 break;
+            case "titleParametersDidChange":
+                // Anzeigetext und Schriftfarbe aus BullDeck: Text selbst unter den Stern zeichnen
+                lock (Lock) if (!Settings.ContainsKey(ctx!)) return;
+                var title = (string?)m["payload"]?["title"] ?? "";
+                var color = (string?)m["payload"]?["titleParameters"]?["titleColor"] ?? "#FFFFFF";
+                Send(new JsonObject { ["event"] = "setImage", ["context"] = ctx, ["payload"] = new JsonObject { ["image"] = KeyImages.FavoritesKey(title, color), ["target"] = 0 } });
+                break;
             case "willDisappear":
                 lock (Lock) Settings.Remove(ctx!);
                 break;
