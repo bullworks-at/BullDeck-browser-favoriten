@@ -21,6 +21,8 @@ Ein Plugin im **Stream-Deck-Plugin-Format** für [BullDeck](https://github.com/b
    - Lange Titel werden wie im Browser gekürzt; sehr lange Menüs lassen sich scrollen.
 4. Ist Windows auf dunkel eingestellt, ist auch das Menü dunkel.
 
+**Tastenbild:** ein großer Stern. Ist in der Haupt Konfiguration ein Anzeigetext eingetragen, wird der Stern kleiner und der Text steht darunter, in der dort gewählten Schriftfarbe. Mit „Entfernen“ beim Icon zeigt die Taste nur Hintergrund und Anzeigetext.
+
 Die Favoriten werden bei jedem Drücken neu eingelesen – Änderungen im Browser sind also sofort da.
 
 ## Woher die Favoriten kommen
@@ -62,6 +64,10 @@ dotnet test tests/BrowserFavoriten.Tests/BrowserFavoriten.Tests.csproj
 - Liegt dieses Repository neben BullDeck (`..\BullDeck-browser-favoriten`), baut `build.bat` von BullDeck das Plugin gleich mit.
 
 Die Tests prüfen das Einlesen der Favoriten von Edge/Chrome und Firefox, das Kürzen der Menütexte und die Erkennung von SVG-Icons. Das Menü selbst ist nicht automatisch getestet (dafür `BrowserFavoriten.exe menu`).
+
+## Datenschutz
+
+Das Plugin **sammelt keine Daten**, enthält keine Statistik oder Telemetrie und **überträgt nichts** – weder an mich (den Entwickler, bullworks-at) noch an irgendeinen anderen Web-Dienst.
 
 ## Lizenz
 
